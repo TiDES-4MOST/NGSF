@@ -71,7 +71,7 @@ class Metadata(object):
                 Type_dic[sub]=sn_type
                 if os.path.exists(subpath+'/wiserep_spectra.csv'):
                     have_wiserep.append(subpath)
-                    wise=ascii.read(subpath+'/wiserep_spectra.csv')
+                    wise=ascii.read(subpath+'/wiserep_spectra.csv', format='csv')
                     path_dic[sub]=subpath
                     z_dic[sub]=wise['Redshift'][0]
                     coord_dic[sub]=np.array(list(wise['Obj. RA','Obj. DEC'][0]))

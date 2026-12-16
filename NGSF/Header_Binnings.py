@@ -1,3 +1,4 @@
+import math
 import numpy as np
 from astropy import table
 from scipy import stats
@@ -85,7 +86,7 @@ def bin_spectrum(spectrum, resolution):
     if lam[15] - lam[16] > resolution:
         bin_spectra = spectrum
     else:
-        number_of_bins = np.math.floor((lam[-1] - lam[0]) / resolution)
+        number_of_bins = math.floor((lam[-1] - lam[0]) / resolution)
         flux_bin, bin_edge, index = stats.binned_statistic(
             lam,
             flux,
@@ -197,7 +198,7 @@ def bin_spectrum_bank(spectrum, resolution):
         bin_spectra = spectrum
 
     else:
-        number_of_bins = np.math.floor((lam[-1] - lam[0]) / resolution)
+        number_of_bins = math.floor((lam[-1] - lam[0]) / resolution)
         flux_bin, bin_edge, index = stats.binned_statistic(
             lam,
             flux,
@@ -258,13 +259,9 @@ def mask_lines_bank(Data, z_obj=0):
     host_range_air[:, 0] = host_range_air[:, 0] * (1 - z_disp)
     host_range_air[:, 1] = host_range_air[:, 1] * (1 + z_disp)
 
-    def func(x, y):
-        return (x < y[1]) & (x > y[0])
-
-    cum_mask = np.array([True] * len(Data[:, 0]))
-    for i in range(len(host_lines_air)):
-        mask = np.array(list(map(lambda x: ~func(x, host_range_air[i]), Data[:, 0])))
-        cum_mask = cum_mask & mask
+    cum_mask = np.ones(len(Data), dtype=bool)
+    for lower, upper in host_range_air:
+        cum_mask &= ~((Data[:, 0] > lower) & (Data[:, 0] < upper))
 
     Data_masked = Data[cum_mask]
 

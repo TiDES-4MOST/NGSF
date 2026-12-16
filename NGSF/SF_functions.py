@@ -1,5 +1,4 @@
 import os
-import itertools
 import numpy as np
 from pathlib import Path
 
@@ -8,11 +7,11 @@ import extinction
 from extinction import apply
 from astropy import table
 from astropy.io import ascii
-from PyAstronomy import pyasl
 
 import NGSF
 from NGSF.get_metadata import Metadata
 from NGSF.error_routines import savitzky_golay, linear_error
+from NGSF.fitting import fit_templates
 from NGSF.params import Parameters, data
 from NGSF.Header_Binnings import bin_spectrum_bank, mask_lines_bank, kill_header
 ngsf_path = Path(NGSF.__path__[0])
@@ -23,67 +22,13 @@ np.seterr(divide="ignore", invalid="ignore")
 parameters = Parameters(data)
 
 
-def sn_hg_arrays(
-    z,
-    extcon,
-    lam,
-    templates_sn_trunc,
-    templates_sn_trunc_dict,
-    templates_gal_trunc,
-    templates_gal_trunc_dict,
-    alam_dict,
-):
-
-    sn = []
-    gal = []
-    for i in range(0, len(templates_sn_trunc)):
-
-        one_sn = templates_sn_trunc_dict[templates_sn_trunc[i]]
-        a_lam_sn = alam_dict[templates_sn_trunc[i]]
-        redshifted_sn = one_sn[:, 0] * (z + 1)
-        extinct_excon = one_sn[:, 1] * 10 ** (-0.4 * extcon * a_lam_sn) / (1 + z)
-        sn_interp = np.interp(
-            lam, redshifted_sn, extinct_excon, left=np.nan, right=np.nan
-        )
-
-        sn.append(sn_interp)
-
-    for i in range(0, len(templates_gal_trunc)):
-
-        one_gal = templates_gal_trunc_dict[templates_gal_trunc[i]]
-        gal_interp = np.interp(
-            lam,
-            one_gal[:, 0] * (z + 1),
-            one_gal[:, 1] / (1 + z),
-            left=np.nan,
-            right=np.nan,
-        )
-        gal.append(gal_interp)
-
-    # Redefine sn and gal by adding a new axis
-
-    sn = np.array(sn)
-    gal = np.array(gal)
-
-    gal = gal[:, np.newaxis, :]
-    sn = sn[np.newaxis, :, :]
-
-    return sn, gal
-
-
 def remove_telluric(spectrum):
 
     lam = spectrum[:, 0]
     flux = spectrum[:, 1]
 
-    for i in range(0, len(lam)):
-
-        if 7594 <= lam[i] <= 7680:
-
-            flux[i] = -10000
-
-        array1 = flux
-        flux_no_tell = np.where(array1 == -10000, np.nan, array1)
+    telluric = (lam >= 7594) & (lam <= 7680)
+    flux_no_tell = np.where(telluric | (flux == -10000), np.nan, flux)
 
     return np.array([lam, flux_no_tell]).T
 
@@ -96,10 +41,8 @@ def Alam(lamin, A_v=1, R_v=3.1):
     the extinction law.
     """
 
-    flux = np.ones(len(lamin))
-    flux = [float(x) for x in flux]
-    lamin = np.array([float(i) for i in lamin])
-    redreturn = apply(extinction.ccm89(lamin, A_v, R_v), flux)
+    lamin = np.array(lamin, dtype=float)
+    redreturn = apply(extinction.ccm89(lamin, A_v, R_v), np.ones(len(lamin)))
 
     return redreturn
 
@@ -164,234 +107,43 @@ def error_obj(kind, lam, object_to_fit):
     return sigma
 
 
-def core(
-    int_obj,
-    z,
-    extcon,
-    templates_sn_trunc,
-    templates_sn_trunc_dict,
-    templates_gal_trunc,
-    templates_gal_trunc_dict,
-    alam_dict,
-    lam,
-    resolution,
-    iterations,
-    **kwargs
-):
-
-    """
-
-    Inputs:
-    ------
-
-    z - an array of redshifts
-
-    extcon - array of values of A_v
-
-
-    Outputs:
-    --------
-
-
-    Astropy table with the names for the best fit supernova and host galaxy,
-
-    constants of proportionality for both the host galaxy and supernova templates,
-
-    the value of chi2, the corresponding redshift and A_v.
-
-
-
-    """
-
-    kind = kwargs["kind"]
-    original = kwargs["original"]
-    minimum_overlap = kwargs["minimum_overlap"]
-
-    name = os.path.basename(original)
-
-    sigma = error_obj(kind, lam, original)
-
-    sn, gal = sn_hg_arrays(
-        z,
-        extcon,
-        lam,
-        templates_sn_trunc,
-        templates_sn_trunc_dict,
-        templates_gal_trunc,
-        templates_gal_trunc_dict,
-        alam_dict,
-    )
-
-    # Apply linear algebra witchcraft
-
-    c = 1 / (
-        np.nansum(sn**2, 2) * np.nansum(gal**2, 2) - np.nansum(gal * sn, 2) ** 2
-    )
-    b = c * (
-        np.nansum(gal**2, 2) * np.nansum(sn * int_obj, 2)
-        - np.nansum(gal * sn, 2) * np.nansum(gal * int_obj, 2)
-    )
-    d = c * (
-        np.nansum(sn**2, 2) * np.nansum(gal * int_obj, 2)
-        - np.nansum(gal * sn, 2) * np.nansum(sn * int_obj, 2)
-    )
-
-    b[b < 0] = np.nan
-    d[d < 0] = np.nan
-
-    # Add new axis in order to compute chi2
-    sn_b = b[:, :, np.newaxis]
-    gal_d = d[:, :, np.newaxis]
-
-    # Obtain number of degrees of freedom
-
-    a = ((int_obj - (sn_b * sn + gal_d * gal)) / sigma) ** 2
-    a = np.isnan(a)
-    times = np.nansum(a, 2)
-    times = len(lam) - times
-
-    overlap = times / len(lam) > minimum_overlap
-
-    # Obtain and reduce chi2
-    chi2 = np.nansum(((int_obj - (sn_b * sn + gal_d * gal)) ** 2 / (sigma) ** 2), 2)
-
-    # avoid short overlaps
-    chi2[~overlap] = np.inf
-
-    reduchi2 = chi2 / (times - 2) ** 2
-    reduchi2 = np.where(reduchi2 == 0, 1e10, reduchi2)
-
-    reduchi2_once = chi2 / (times - 2)
-    reduchi2_once = np.where(reduchi2_once == 0, 1e10, reduchi2_once)
-
-    # Flatten the matrix out and obtain indices corresponding values of proportionality constants
-    reduchi2_1d = reduchi2.ravel()
-
-    index = np.argsort(reduchi2_1d)
-
-    redchi2 = []
-    all_tables = []
-
-    for i in range(iterations):
-
-        idx = np.unravel_index(index[i], reduchi2.shape)
-        rchi2 = reduchi2[idx]
-
-        redchi2.append(rchi2)
-
-        supernova_file = templates_sn_trunc[idx[1]]
-        host_galaxy_file = templates_gal_trunc[idx[0]]
-
-        host_galaxy_file = str(host_galaxy_file)
-        idxx = host_galaxy_file.rfind("/")
-        host_galaxy_file = host_galaxy_file[idxx + 1 :]
-
-        bb = b[idx[0]][idx[1]]
-
-        dd = d[idx[0]][idx[1]]
-        sn_flux = sn[0, idx[1], :]
-        gal_flux = gal[idx[0], 0, :]
-        sn_cont = bb * np.nanmean(sn_flux * 10 ** (-0.4 * extcon * Alam(lam)))
-        gal_cont = dd * np.nanmean(gal_flux)
-        sum_cont = sn_cont + gal_cont
-        sn_cont = sn_cont / sum_cont
-        gal_cont = gal_cont / sum_cont
-
-        ii = supernova_file.rfind(":")
-        the_phase = supernova_file[ii + 1 : -1]
-        the_band = supernova_file[-1]
-
-        output = table.Table(
-            np.array(
-                [
-                    os.path.basename(name),
-                    host_galaxy_file,
-                    supernova_file,
-                    bb,
-                    dd,
-                    z,
-                    extcon,
-                    the_phase,
-                    the_band,
-                    sn_cont,
-                    gal_cont,
-                    reduchi2_once[idx],
-                    reduchi2[idx],
-                ]
-            ),
-            names=(
-                "SPECTRUM",
-                "GALAXY",
-                "SN",
-                "CONST_SN",
-                "CONST_GAL",
-                "Z",
-                "A_v",
-                "Phase",
-                "Band",
-                "Frac(SN)",
-                "Frac(gal)",
-                "CHI2/dof",
-                "CHI2/dof2",
-            ),
-            dtype=(
-                "S200",
-                "S200",
-                "S200",
-                "f",
-                "f",
-                "f",
-                "f",
-                "S200",
-                "S200",
-                "f",
-                "f",
-                "f",
-                "f",
-            ),
-        )
-
-        all_tables.append(output)
-
-        outputs = table.vstack(all_tables)
-
-    return outputs, redchi2
-
-
 def mask_gal_lines(Data, z_obj):
 
-    host_lines = np.array(
-        [
-            6564.61,
-            4862.69,
-            3726.09,
-            3729.88,
-            5008.24,
-            4960.30,
-            6549.84,
-            6585.23,
-            6718.32,
-            6732.71,
-        ]
+    return mask_lines_bank(Data, z_obj)
+
+
+def results_table(best, spectrum_name, sn_names, gal_names):
+
+    """
+    Converts the output of fit_templates into an astropy table with the names
+    of the best fit templates, the proportionality constants, redshift, A_v,
+    phase, flux fractions and chi2 values.
+    """
+
+    supernovae = [sn_names[i] for i in best["i_sn"]]
+    galaxies = [os.path.basename(str(gal_names[i])) for i in best["i_gal"]]
+
+    columns = [
+        ("SPECTRUM", [spectrum_name] * len(supernovae), "S200"),
+        ("GALAXY", galaxies, "S200"),
+        ("SN", supernovae, "S200"),
+        ("CONST_SN", best["b"], "f"),
+        ("CONST_GAL", best["d"], "f"),
+        ("Z", best["z"], "f"),
+        ("A_v", best["extcon"], "f"),
+        ("Phase", [name[name.rfind(":") + 1 : -1] for name in supernovae], "S200"),
+        ("Band", [name[-1] for name in supernovae], "S200"),
+        ("Frac(SN)", best["sn_frac"], "f"),
+        ("Frac(gal)", best["gal_frac"], "f"),
+        ("CHI2/dof", best["chi2_dof"], "f"),
+        ("CHI2/dof2", best["chi2_dof2"], "f"),
+    ]
+
+    return table.Table(
+        [values for _, values, _ in columns],
+        names=[name for name, _, _ in columns],
+        dtype=[dtype for _, _, dtype in columns],
     )
-
-    host_lines_air = (1 + z_obj) * pyasl.airtovac2(host_lines)
-    host_range_air = np.column_stack([host_lines_air, host_lines_air])
-    z_disp = 4e2 / 3e5
-    host_range_air[:, 0] = host_range_air[:, 0] * (1 - z_disp)
-    host_range_air[:, 1] = host_range_air[:, 1] * (1 + z_disp)
-
-    def func(x, y):
-        return (x < y[1]) & (x > y[0])
-
-    cum_mask = np.array([True] * len(Data[:, 0]))
-    for i in range(len(host_lines_air)):
-        mask = np.array(list(map(lambda x: ~func(x, host_range_air[i]), Data[:, 0])))
-        cum_mask = cum_mask & mask
-
-    Data_masked = Data[cum_mask]
-
-    return Data_masked
 
 
 def all_parameter_space(
@@ -408,7 +160,7 @@ def all_parameter_space(
 
     """
 
-    This function loops the core function of superfit over two user given arrays, one for redshift and one for
+    This function runs the core fit of superfit (see fitting.py) over two user given arrays, one for redshift and one for
 
     the extinction constant, it then sorts all the chi2 values obtained and plots the curve that corresponds
 
@@ -449,7 +201,8 @@ def all_parameter_space(
 
     import time
 
-    metadata = Metadata()
+    # Reading the metadata is slow, so reuse it if already available
+    metadata = kwargs.get("metadata") or Metadata()
 
     print("NGSF started")
     start = time.time()
@@ -459,8 +212,6 @@ def all_parameter_space(
     templates_sn_trunc_dict = {}
     templates_gal_trunc_dict = {}
     alam_dict = {}
-    sn_spec_files = [str(x) for x in metadata.shorhand_dict.values()]
-    path_dict = {}
 
     all_bank_files = [str(x) for x in metadata.dictionary_all_trunc_objects.values()]
 
@@ -482,8 +233,6 @@ def all_parameter_space(
             filename = all_bank_files[i][idx:]
 
             short_name = str(metadata.shorhand_dict[filename])
-
-            path_dict[short_name] = all_bank_files[i]
 
             templates_sn_trunc_dict[short_name] = one_sn
             alam_dict[short_name] = Alam(one_sn[:, 0])
@@ -507,7 +256,6 @@ def all_parameter_space(
 
             short_name = str(metadata.shorhand_dict[filename])
 
-            path_dict[short_name] = all_bank_files[i]
             templates_sn_trunc_dict[short_name] = one_sn
             alam_dict[short_name] = Alam(one_sn[:, 0])
 
@@ -517,29 +265,25 @@ def all_parameter_space(
         one_gal = bin_spectrum_bank(one_gal, resolution)
         templates_gal_trunc_dict[templates_gal_trunc[i]] = one_gal
 
-    sn_spec_files = [x for x in path_dict.keys()]
-    results = []
+    sn_names = list(templates_sn_trunc_dict.keys())
 
-    for element in itertools.product(redshift, extconstant):
+    best = fit_templates(
+        int_obj,
+        error_obj(kwargs["kind"], lam, kwargs["original"]),
+        lam,
+        redshift,
+        extconstant,
+        [templates_sn_trunc_dict[name] for name in sn_names],
+        [alam_dict[name] for name in sn_names],
+        [templates_gal_trunc_dict[name] for name in templates_gal_trunc],
+        iterations,
+        kwargs["minimum_overlap"],
+        Alam(lam),
+    )
 
-        a, _ = core(
-            int_obj,
-            element[0],
-            element[1],
-            sn_spec_files,
-            templates_sn_trunc_dict,
-            templates_gal_trunc,
-            templates_gal_trunc_dict,
-            alam_dict,
-            lam,
-            resolution,
-            iterations,
-            **kwargs
-        )
-
-        results.append(a)
-
-    result = table.vstack(results)
+    result = results_table(
+        best, os.path.basename(kwargs["original"]), sn_names, templates_gal_trunc
+    )
 
     result.sort("CHI2/dof2")
 

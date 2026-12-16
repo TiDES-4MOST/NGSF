@@ -206,6 +206,7 @@ class Superfit:
                 save=self.results_name,
                 show=parameters.show,
                 minimum_overlap=parameters.minimum_overlap,
+                metadata=self.metadata,
             )
 
         except Exception:
@@ -231,6 +232,7 @@ class Superfit:
                 save=self.results_name,
                 show=parameters.show,
                 minimum_overlap=parameters.minimum_overlap,
+                metadata=self.metadata,
             )
 
         self.results = pd.read_csv(self.results_path)
