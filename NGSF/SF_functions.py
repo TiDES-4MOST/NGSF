@@ -278,7 +278,6 @@ def all_parameter_space(
         [templates_gal_trunc_dict[name] for name in templates_gal_trunc],
         iterations,
         kwargs["minimum_overlap"],
-        Alam(lam),
     )
 
     result = results_table(

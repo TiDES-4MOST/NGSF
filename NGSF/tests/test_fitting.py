@@ -34,7 +34,12 @@ def direct_fit(obj, sigma, lam, z, extcon, sn_spectra, sn_alam, gal_spectra, ove
     chi2 = np.nansum(resid, 2)
     chi2[~(times / len(lam) > overlap)] = np.inf
 
-    return b, d, chi2 / (times - 2), chi2 / (times - 2) ** 2
+    # mean flux of each (extinguished) component
+    sn_cont = b * np.nanmean(sn, 2)
+    gal_cont = d * np.nanmean(gal, 2)
+    sn_frac = sn_cont / (sn_cont + gal_cont)
+
+    return b, d, chi2 / (times - 2), chi2 / (times - 2) ** 2, sn_frac
 
 
 def make_data(seed, zero_noise=False):
@@ -78,7 +83,7 @@ def test_same_as_direct_evaluation(seed, overlap, zero_noise):
     with np.errstate(all="ignore"):
         best = fit_templates(
             obj, sigma, lam, redshift, extconstant,
-            sn, alam, gal, ITERATIONS, overlap, 3000 / lam,
+            sn, alam, gal, ITERATIONS, overlap,
         )
 
         start = 0
@@ -86,7 +91,7 @@ def test_same_as_direct_evaluation(seed, overlap, zero_noise):
             for extcon in extconstant:
                 rows = slice(start, start + ITERATIONS)
                 start += ITERATIONS
-                b, d, dof, dof2 = direct_fit(
+                b, d, dof, dof2, sn_frac = direct_fit(
                     obj, sigma, lam, z, extcon, sn, alam, gal, overlap
                 )
                 assert (best["z"][rows] == z).all()
@@ -96,7 +101,9 @@ def test_same_as_direct_evaluation(seed, overlap, zero_noise):
                 np.testing.assert_allclose(best["chi2_dof2"][rows], expected, rtol=1e-9)
 
                 pairs = best["i_gal"][rows], best["i_sn"][rows]
-                for name, value in zip(("b", "d", "chi2_dof", "chi2_dof2"), (b, d, dof, dof2)):
+                names = ("b", "d", "chi2_dof", "chi2_dof2", "sn_frac", "gal_frac")
+                values = (b, d, dof, dof2, sn_frac, 1 - sn_frac)
+                for name, value in zip(names, values):
                     np.testing.assert_allclose(best[name][rows], value[pairs], rtol=1e-8)
 
     assert start == len(best["z"])

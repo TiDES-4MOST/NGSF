@@ -124,7 +124,6 @@ def fit_templates(
     gal_spectra,
     iterations,
     minimum_overlap,
-    lam_extinction,
 ):
     """Finds the best galaxy/SN pairs for each redshift and A_v.
 
@@ -137,7 +136,6 @@ def fit_templates(
     sn_alam : list with the extinction law at the wavelengths of each SN template
     iterations : number of best pairs to keep for each (redshift, A_v)
     minimum_overlap : minimum fraction of ``lam`` covered by object and templates
-    lam_extinction : extinction law at ``lam``, used for the flux fractions
 
     Returns
     -------
@@ -262,8 +260,8 @@ def fit_templates(
                 i_gal, i_sn = np.unravel_index(order, chi2_dof2.shape)
 
             best = (i_gal, i_sn)
-            factor = 10 ** (-0.4 * extcon * lam_extinction)
-            sn_mean = (sn_flux(i_sn) @ factor) / np.sum(sn_mask[i_sn], axis=1)
+            # the SN templates already include the extinction
+            sn_mean = np.sum(sn_flux(i_sn), axis=1) / np.sum(sn_mask[i_sn], axis=1)
             gal_mean = np.sum(gal[i_gal], axis=1) / np.sum(gal_mask[i_gal], axis=1)
             sn_cont = b[best] * sn_mean
             gal_cont = d[best] * gal_mean
