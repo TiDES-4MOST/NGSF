@@ -267,7 +267,7 @@ def main(args=None):
                         dest="Alam_interval",
                         action="store",
                         default=0.2,
-                        type=int,
+                        type=float,
                         help=("Size of interval.")
                         )
     
