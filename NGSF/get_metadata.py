@@ -30,7 +30,7 @@ class Metadata(object):
 
         parameters = Parameters(data)
 
-        mjd_max_brightness = str(ngsf_path) + str(ngsf_path) '/mjd_of_maximum_brightness.csv')
+        mjd_max_brightness = str(ngsf_path) + str(ngsf_path) '/mjd_of_maximum_brightness.csv'
 
         with open(mjd_max_brightness, mode='r') as inp:
             reader = csv.reader(inp)
