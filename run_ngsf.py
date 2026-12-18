@@ -5,6 +5,7 @@ import sys
 import json
 import argparse
 import pandas as pd
+from time import sleep
 
 import NGSF
 import zipfile
@@ -16,7 +17,7 @@ def download_templates_bank():
     """
     print('Downloading WISeREP templates bank... (this is only done once)')
     os.system("git clone https://github.com/temuller/superfit_bank.git")
-
+    sleep(2)
     print('Extracting zip file into local installation of NGSF...')
     file_path = 'superfit_bank/supyfit_bank.zip'
     ngsf_path = NGSF.__path__[0]
