@@ -20,10 +20,11 @@ def download_templates_bank():
     sleep(2)
     print('Extracting zip file into local installation of NGSF...')
     file_path = 'superfit_bank/supyfit_bank.zip'
-    ngsf_path = NGSF.__path__[0]
+    ngsf_path = NGSF.__path__
 
     with zipfile.ZipFile(file_path, 'r') as zip_ref:
-        zip_ref.extractall(ngsf_path)
+        zip_ref.extractall(ngsf_path[0])
+        zip_ref.extractall(ngsf_path[1])
         
     os.system("rm -rf superfit_bank")
 
