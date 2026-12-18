@@ -7,9 +7,6 @@ from scipy import interpolate
 from scipy.ndimage import gaussian_filter1d
 from pathlib import Path
 
-import sys
-sys.path.insert(0, '/usr/local/lib/python3.11/site-packages')
-
 from NGSF.SF_functions import Alam, all_parameter_space, remove_telluric, mask_gal_lines
 from NGSF.Header_Binnings import kill_header, kill_header_and_bin
 from NGSF.error_routines import linear_error, savitzky_golay
