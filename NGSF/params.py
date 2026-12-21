@@ -38,6 +38,8 @@ def parseJsonFile(file):
 
 
 data = parseJsonString(sys.argv[1])
+print("DEBUG sys.argv:", sys.argv)
+print("DEBUG temp_sn_tr:", data.get("temp_sn_tr") if data else data)
 
 if not data:
     data = parseJsonFile(sys.argv[1])
