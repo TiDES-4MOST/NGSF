@@ -8,7 +8,10 @@ from pathlib import Path
 import NGSF
 from NGSF.auxiliary import select_templates
 from NGSF.Header_Binnings import kill_header
-ngsf_path = Path(NGSF.__path__[0])
+ngsf_path = next(
+    Path(p) for p in NGSF.__path__
+    if (Path(p) / "bank").is_dir()
+)
 
 def parseJsonString(myjson):
     """
