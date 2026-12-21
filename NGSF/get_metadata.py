@@ -60,6 +60,34 @@ class Metadata(object):
         subfolders=[]
         short_path_dict={}
         for folder in folders:
+            print("\n========== TEMPLATE BANK DEBUG ==========")
+
+            print("NGSF path:", ngsf_path)
+
+            print("SN template parameters:", parameters.temp_sn_tr)
+
+            print("Bank directory:", ngsf_path / "bank")
+
+            print("Bank exists:", (ngsf_path / "bank").exists())
+
+            print(
+                "Original resolution exists:",
+                (ngsf_path / "bank/original_resolution").exists()
+                )
+
+            print(
+                "SN directory exists:",
+                (ngsf_path / "bank/original_resolution/sne").exists()
+                )
+
+            print("Expected SN directories:")
+
+            for folder in folders:
+                print(folder, "EXISTS:", os.path.isdir(folder))
+
+            print("==========================================\n")
+
+            
             subs=list_folders(folder)
             for sub in subs:
                 subpath=sub
