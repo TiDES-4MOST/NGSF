@@ -267,6 +267,27 @@ def all_parameter_space(
 
     sn_names = list(templates_sn_trunc_dict.keys())
 
+    print("\n========== DEBUG ==========")
+
+    print("Resolution:", resolution)
+
+    print("Metadata SN templates:",
+          len(metadata.dictionary_all_trunc_objects))
+
+    print("All bank files:", len(all_bank_files))
+
+    print("Loaded SN templates:",
+          len(templates_sn_trunc_dict))
+
+    print("Loaded galaxy templates:",
+          len(templates_gal_trunc_dict))
+
+    print("SN names:", len(sn_names))
+
+    print("Galaxy names:", len(templates_gal_trunc))
+
+    print("===========================\n")
+    
     best = fit_templates(
         int_obj,
         error_obj(kwargs["kind"], lam, kwargs["original"]),
