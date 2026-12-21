@@ -14,7 +14,11 @@ from NGSF.error_routines import savitzky_golay, linear_error
 from NGSF.fitting import fit_templates
 from NGSF.params import Parameters, data
 from NGSF.Header_Binnings import bin_spectrum_bank, mask_lines_bank, kill_header
-ngsf_path = Path(NGSF.__path__[0])
+
+ngsf_path = next(
+    Path(p) for p in NGSF.__path__
+    if (Path(p) / "bank").is_dir()
+)
 
 np.seterr(divide="ignore", invalid="ignore")
 
