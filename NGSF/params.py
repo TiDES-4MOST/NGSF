@@ -135,8 +135,9 @@ class Parameters:
         # Template library
 
         if self.resolution == 10 or self.resolution == 30:
+            resolution_dir = f"{self.resolution:g}A"
             templates_gal = glob.glob(
-                str(ngsf_path) + "/bank/binnings/" + str(self.resolution:g) + "A/gal/*"
+                str(ngsf_path) + f"/bank/binnings/{resolution_dir}/gal/*"
             )
             templates_gal = [
                 x for x in templates_gal if "CVS" not in x and "README" not in x
@@ -144,7 +145,7 @@ class Parameters:
             templates_gal = np.array(templates_gal)
 
             templates_sn = glob.glob(
-                str(ngsf_path) + "/bank/binnings/" + str(self.resolution:g) + "A/sne/**/**/*"
+                str(ngsf_path) + f"/bank/binnings/{resolution_dir}/sne/**/**/*"
             )
             templates_sn = [
                 x
