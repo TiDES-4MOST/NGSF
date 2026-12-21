@@ -7,7 +7,11 @@ from astropy.io import ascii
 
 import NGSF
 from NGSF.params import Parameters, data
-ngsf_path = Path(NGSF.__path__[0])
+
+ngsf_path = next(
+    Path(p) for p in NGSF.__path__
+    if (Path(p) / "bank").is_dir()
+)
 
 def JD(mjd):
     return float(mjd) + 2400000.5
