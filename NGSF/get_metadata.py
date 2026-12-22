@@ -93,7 +93,11 @@ class Metadata(object):
 
             
             subs=list_folders(folder)
+            
+            print(f"\nCategory folder: {folder}")
+            print(f"Number of SN subfolders: {len(subs)}")
             for sub in subs:
+                print("  SN subfolder:", sub)
                 subpath=sub
                 idx=subpath.rfind('/')
                 sub=subpath[(idx+1):]
