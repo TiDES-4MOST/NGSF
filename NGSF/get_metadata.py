@@ -104,6 +104,12 @@ class Metadata(object):
                 if os.path.exists(subpath+'/wiserep_spectra.csv'):
                     have_wiserep.append(subpath)
                     wise=ascii.read(subpath+'/wiserep_spectra.csv', format='csv')
+                    print(
+                        f"Category: {sn_type} | "
+                        f"SN: {sub} | "
+                        f"Rows in WISEREP: {len(wise)} | "
+                        f"Ascii files: {len(wise['Ascii file'])}"
+                    )
                     path_dic[sub]=subpath
                     z_dic[sub]=wise['Redshift'][0]
                     coord_dic[sub]=np.array(list(wise['Obj. RA','Obj. DEC'][0]))
