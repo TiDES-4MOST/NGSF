@@ -159,6 +159,23 @@ class Metadata(object):
                 else:
                     no_wiserep.append(subpath)
 
+        print("\n========== METADATA SELECTION ==========")
+        print("Requested SN types:", len(parameters.temp_sn_tr))
+        print("SN folders found:", len(folders))
+        print("SN subfolders found:", len(subfolders))
+        print("Subfolders with WISEREP:", len(have_wiserep))
+        print("Subfolders without WISEREP:", len(no_wiserep))
+        print("Spectra selected:", len(dictionary_all_trunc_objects))
+        
+        print("\nSelected spectra:")
+        for filename, path in dictionary_all_trunc_objects.items():
+            print(filename, "->", path)
+        
+        print("\nSubfolders without WISEREP:")
+        for folder in no_wiserep:
+            print(folder)
+        
+        print("========================================\n")
         self.shorhand_dict = shorhand_dict
         self.no_wiserep = no_wiserep
         self.dictionary_all_trunc_objects = dictionary_all_trunc_objects
