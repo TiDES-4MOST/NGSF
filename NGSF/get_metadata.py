@@ -111,6 +111,8 @@ class Metadata(object):
                     print(
                         f"Category: {sn_type} | "
                         f"SN: {sub} | "
+                        f"Found in band_dictionary: {sub in band_dictionary}"
+                        f"Found in MJD_dictionary: {sub in MJD_dictionary}"
                         f"Rows in WISEREP: {len(wise)} | "
                         f"Ascii files: {len(wise['Ascii file'])}"
                     )
